@@ -1,9 +1,11 @@
 .github/
 └── workflows/
-    ├── user-vv-pipeline.yml
+    ├── user_vv_pipeline.yml
     └── scripts/
+        ├── __pycache__/
         ├── _template_vv_step.py
-        ├── run_static_analysis.py
-        ├── run_security_scan.py
-        ├── run_tests_and_coverage.py
-        └── evaluate_pipeline_gate.py
+        ├── run_static_analysis.py          # Pending (Step 1)
+        ├── run_security_scan.py            # Pending (Step 4)
+        ├── run_tests_and_coverage.py       # Steps 2 & 3 (Unit + Integration)
+        ├── run_acceptance_validation.py    # Step 6 (Acceptance & Validation)
+        └── evaluate_pipeline_gate.py       # Step 5 (Pipeline Gate)
