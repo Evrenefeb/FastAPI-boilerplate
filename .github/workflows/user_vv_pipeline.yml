@@ -38,6 +38,7 @@ jobs:
         env:
           TARGET_MODULE: ${{ env.TARGET_MODULE }}
         # run: python3 .github/workflows/scripts/run_static_analysis.py # Pending
+        
 
   # Runs SAST scan
   # Checks security issues
