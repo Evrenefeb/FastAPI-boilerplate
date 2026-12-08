@@ -2,7 +2,7 @@ name: User Module V&V Pipeline
 
 on:
   push:
-    branches: [ "main", "dev" ]
+    branches: [ "main", "dev", "feature/ci" ]
     paths:
       - "backend/src/modules/user/**"
       - "backend/tests/modules/user/**"
