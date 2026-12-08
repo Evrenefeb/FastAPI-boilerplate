@@ -1,0 +1,8 @@
+[MASTER]
+ignore=.git,__pycache__,.venv,venv
+
+[FORMAT]
+max-line-length=128
+
+[MESSAGES CONTROL]
+disable=import-error
