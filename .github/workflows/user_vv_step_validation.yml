@@ -1,0 +1,266 @@
+name: User Module V&V Step Validation
+
+on:
+  push:
+    branches: [ "feature/ci" ]
+    paths:
+      - "backend/src/modules/user/**"
+      - "backend/tests/modules/user/**"
+      - "backend/tests/unit/modules/user/**"
+      - "backend/tests/unit/interfaces/test_phase_a_contract.py"
+      - "backend/tests/integration/test_phase_a_database_contract.py"
+      - "backend/tests/integration/phase_b/**"
+      - "backend/pyproject.toml"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/user_vv_step_validation.yml"
+      - ".github/workflows/scripts/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TARGET_MODULE: "backend/src/modules/user"
+  COVERAGE_THRESHOLD: "80"
+
+jobs:
+  step1-static-analysis:
+    name: Step 1 - Static Analysis Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Report Step 1 Status
+        shell: bash
+        run: |
+          echo "Pending: Step 1 static analysis files have not been merged yet."
+          {
+            echo "### Step 1 - Static Analysis Validation"
+            echo "- **Status:** PENDING (teammate files/config not merged yet)"
+            echo "- **Target:** \`${TARGET_MODULE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  step2-unit-testing:
+    name: Step 2 - Unit Testing Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Sync workspace and install coverage plugin
+        run: |
+          uv sync --all-packages --all-extras --locked --python 3.11
+          uv pip install pytest-cov
+
+      - name: Run Step 2 Unit Tests
+        id: unit_tests
+        shell: bash
+        working-directory: backend
+        env:
+          ENVIRONMENT: local
+          SECRET_KEY: test-secret-key-for-testing-only-32bytes
+        run: |
+          set -o pipefail
+          uv run --no-sync pytest tests/unit/modules/user -v \
+            --cov=src/modules/user \
+            --cov-report=term-missing \
+            --junitxml="${RUNNER_TEMP}/step2-unit-junit.xml" | tee "${RUNNER_TEMP}/step2-unit-output.txt"
+
+      - name: Write Step 2 Summary
+        if: always()
+        shell: bash
+        run: |
+          STATUS="FAIL"
+          if [ "${{ steps.unit_tests.outcome }}" = "success" ]; then
+            STATUS="PASS"
+          fi
+          {
+            echo "### Step 2 - Unit Testing Validation"
+            echo "- **Suite:** \`backend/tests/unit/modules/user/\`"
+            echo "- **Result:** ${STATUS}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Step 2 Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step2-unit-test-evidence
+          path: |
+            ${{ runner.temp }}/step2-unit-junit.xml
+            ${{ runner.temp }}/step2-unit-output.txt
+          if-no-files-found: ignore
+
+  step3-integration-testing:
+    name: Step 3 - Integration Testing Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Sync workspace
+        run: uv sync --all-packages --all-extras --locked --python 3.11
+
+      - name: Run Step 3 Integration Tests
+        id: integration_tests
+        shell: bash
+        working-directory: backend
+        env:
+          ENVIRONMENT: local
+          SECRET_KEY: test-secret-key-for-testing-only-32bytes
+        run: |
+          set -o pipefail
+          uv run --no-sync pytest tests/modules/user -v \
+            --junitxml="${RUNNER_TEMP}/step3-integration-junit.xml" | tee "${RUNNER_TEMP}/step3-integration-output.txt"
+
+      - name: Write Step 3 Summary
+        if: always()
+        shell: bash
+        run: |
+          STATUS="FAIL"
+          if [ "${{ steps.integration_tests.outcome }}" = "success" ]; then
+            STATUS="PASS"
+          fi
+          {
+            echo "### Step 3 - Integration Testing Validation"
+            echo "- **Suite:** \`backend/tests/modules/user/\`"
+            echo "- **Result:** ${STATUS}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Step 3 Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step3-integration-test-evidence
+          path: |
+            ${{ runner.temp }}/step3-integration-junit.xml
+            ${{ runner.temp }}/step3-integration-output.txt
+          if-no-files-found: ignore
+
+  step4-security-scan:
+    name: Step 4 - Security Scan Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Report Step 4 Status
+        shell: bash
+        run: |
+          echo "Pending: Step 4 security scan files have not been merged yet."
+          {
+            echo "### Step 4 - Security Scan Validation"
+            echo "- **Status:** PENDING (teammate files/config not merged yet)"
+            echo "- **Target:** \`${TARGET_MODULE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  step5-coverage-gate:
+    name: Step 5 - Combined Tests & Coverage Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Sync workspace and install coverage plugin
+        run: |
+          uv sync --all-packages --all-extras --locked --python 3.11
+          uv pip install pytest-cov
+
+      - name: Run Combined Tests & Coverage Script
+        shell: bash
+        env:
+          TARGET_MODULE: ${{ env.TARGET_MODULE }}
+          COVERAGE_THRESHOLD: ${{ env.COVERAGE_THRESHOLD }}
+          ENVIRONMENT: local
+          SECRET_KEY: test-secret-key-for-testing-only-32bytes
+        run: python3 .github/workflows/scripts/run_tests_and_coverage.py
+
+  step6-acceptance-validation:
+    name: Step 6 - Acceptance & Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Set up Python
+        run: uv python install 3.11
+
+      - name: Sync workspace and install Phase A contract validators
+        run: |
+          uv sync --all-packages --all-extras --locked --python 3.11
+          uv pip install jsonschema openapi-spec-validator
+
+      - name: Run Acceptance & Validation Script
+        shell: bash
+        env:
+          STEP6_OUTPUT_ROOT: ${{ runner.temp }}/step6-evidence
+        run: python3 .github/workflows/scripts/run_acceptance_validation.py
+
+      - name: Upload Step 6 Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: step6-acceptance-evidence
+          path: ${{ runner.temp }}/step6-evidence
+          if-no-files-found: ignore
+
+  validation-summary:
+    name: All Steps - Validation Summary
+    runs-on: ubuntu-latest
+    needs:
+      - step1-static-analysis
+      - step2-unit-testing
+      - step3-integration-testing
+      - step4-security-scan
+      - step5-coverage-gate
+      - step6-acceptance-validation
+    if: always()
+    steps:
+      - name: Publish Consolidated Validation Report
+        shell: bash
+        run: |
+          {
+            echo "## User Module V&V Step-by-Step Validation Results"
+            echo "| Step | Job | Result |"
+            echo "| --- | --- | --- |"
+            echo "| Step 1 | Static Analysis | \`${{ needs.step1-static-analysis.result }}\` (Pending merge) |"
+            echo "| Step 2 | Unit Testing (\`backend/tests/unit/modules/user/\`) | \`${{ needs.step2-unit-testing.result }}\` |"
+            echo "| Step 3 | Integration Testing (\`backend/tests/modules/user/\`) | \`${{ needs.step3-integration-testing.result }}\` |"
+            echo "| Step 4 | Security Scan | \`${{ needs.step4-security-scan.result }}\` (Pending merge) |"
+            echo "| Step 5 | Combined Tests & Coverage Gate (>= ${COVERAGE_THRESHOLD}%) | \`${{ needs.step5-coverage-gate.result }}\` |"
+            echo "| Step 6 | Acceptance & Validation (Phase A + B/C) | \`${{ needs.step6-acceptance-validation.result }}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
