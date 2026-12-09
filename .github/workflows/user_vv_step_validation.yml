@@ -13,6 +13,8 @@ on:
       - "backend/pyproject.toml"
       - "pyproject.toml"
       - "uv.lock"
+      - ".flake8"
+      - "pylintrc"
       - ".github/workflows/user_vv_step_validation.yml"
       - ".github/workflows/scripts/**"
   workflow_dispatch:
@@ -32,15 +34,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
-      - name: Report Step 1 Status
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lint tools
+        run: pip install flake8 pylint
+
+      - name: Run Static Analysis Script
         shell: bash
-        run: |
-          echo "Pending: Step 1 static analysis files have not been merged yet."
-          {
-            echo "### Step 1 - Static Analysis Validation"
-            echo "- **Status:** PENDING (teammate files/config not merged yet)"
-            echo "- **Target:** \`${TARGET_MODULE}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          TARGET_MODULE: ${{ env.TARGET_MODULE }}
+        run: python3 .github/workflows/scripts/run_static_analysis.py
 
   step2-unit-testing:
     name: Step 2 - Unit Testing Validation
@@ -163,15 +170,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
-      - name: Report Step 4 Status
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Bandit
+        run: pip install bandit
+
+      - name: Run Security Scan Script
         shell: bash
-        run: |
-          echo "Pending: Step 4 security scan files have not been merged yet."
-          {
-            echo "### Step 4 - Security Scan Validation"
-            echo "- **Status:** PENDING (teammate files/config not merged yet)"
-            echo "- **Target:** \`${TARGET_MODULE}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          TARGET_MODULE: ${{ env.TARGET_MODULE }}
+        run: python3 .github/workflows/scripts/run_security_scan.py
 
   step5-coverage-gate:
     name: Step 5 - Combined Tests & Coverage Gate
@@ -257,10 +269,10 @@ jobs:
             echo "## User Module V&V Step-by-Step Validation Results"
             echo "| Step | Job | Result |"
             echo "| --- | --- | --- |"
-            echo "| Step 1 | Static Analysis | \`${{ needs.step1-static-analysis.result }}\` (Pending merge) |"
+            echo "| Step 1 | Static Analysis (Flake8 + Pylint) | \`${{ needs.step1-static-analysis.result }}\` |"
             echo "| Step 2 | Unit Testing (\`backend/tests/unit/modules/user/\`) | \`${{ needs.step2-unit-testing.result }}\` |"
             echo "| Step 3 | Integration Testing (\`backend/tests/modules/user/\`) | \`${{ needs.step3-integration-testing.result }}\` |"
-            echo "| Step 4 | Security Scan | \`${{ needs.step4-security-scan.result }}\` (Pending merge) |"
+            echo "| Step 4 | Security Scan (Bandit; SonarQube pending) | \`${{ needs.step4-security-scan.result }}\` |"
             echo "| Step 5 | Combined Tests & Coverage Gate (>= ${COVERAGE_THRESHOLD}%) | \`${{ needs.step5-coverage-gate.result }}\` |"
             echo "| Step 6 | Acceptance & Validation (Phase A + B/C) | \`${{ needs.step6-acceptance-validation.result }}\` |"
           } >> "$GITHUB_STEP_SUMMARY"

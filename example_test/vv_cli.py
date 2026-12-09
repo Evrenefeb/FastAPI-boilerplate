@@ -25,6 +25,8 @@ SUMMARY_PATTERNS = (
     re.compile(r"\b\d+\s+passed\b"),
     re.compile(r"\b\d+\s+failed\b"),
     re.compile(r"FAIL Required test coverage"),
+    re.compile(r"rated at \d"),
+    re.compile(r"Total issues \(by severity\):"),
     re.compile(r"(ModuleNotFoundError|ImportError|ERROR):"),
 )
 
@@ -80,73 +82,66 @@ def _print_result(label: str, rc: int, summary: list[str]) -> None:
 def show_status() -> None:
     unit_count = len(list(UNIT_TESTS_DIR.glob("test_*.py"))) if UNIT_TESTS_DIR.exists() else 0
     integ_count = len(list(USER_TESTS_DIR.glob("test_*.py"))) if USER_TESTS_DIR.exists() else 0
+    has_lint_cfg = (REPO_ROOT / ".flake8").exists() and (REPO_ROOT / "pylintrc").exists()
 
     rows = [
-        ("Step 1", "Static Analysis", "PENDING (placeholder)"),
+        ("Step 1", "Static Analysis", "READY (.flake8 + pylintrc)" if has_lint_cfg else "PENDING"),
         ("Step 2", "Unit Testing", f"READY ({unit_count} files)" if unit_count else "PENDING"),
         ("Step 3", "Integration Testing", f"READY ({integ_count} files)" if integ_count else "PENDING"),
-        ("Step 4", "Security Scan", "PENDING (placeholder)"),
+        ("Step 4", "Security Scan", "PARTIAL (Bandit ready; SonarQube pending)"),
         ("Step 5", "CI/CD Pipeline Gate", "READY"),
         ("Step 6", "Acceptance & Validation", "READY"),
     ]
     print("\nUser Module V&V Status")
-    print("-" * 56)
+    print("-" * 64)
     for step, name, state in rows:
         print(f"  {step:<7} {name:<25} {state}")
 
 
-def run_tests_step() -> int:
-    print("\nRunning Steps 2 & 3 (Tests & Coverage)...")
-    rc, summary = _run_script("run_tests_and_coverage.py")
-    _print_result("Steps 2 & 3 - Tests & Coverage", rc, summary)
-    return rc
-
-
-def run_acceptance_step() -> int:
-    print("\nRunning Step 6 (Acceptance & Validation)...")
-    rc, summary = _run_script("run_acceptance_validation.py")
-    _print_result("Step 6 - Acceptance & Validation", rc, summary)
+def run_step(label: str, script_name: str, extra_env: dict[str, str] | None = None) -> int:
+    print(f"\nRunning {label}...")
+    rc, summary = _run_script(script_name, extra_env=extra_env)
+    _print_result(label, rc, summary)
     return rc
 
 
 def run_full_pipeline() -> None:
     print("\n--- Full V&V Pipeline ---")
-    print("[PENDING] Step 1 - Static Analysis (placeholder -> success)")
-    print("[PENDING] Step 4 - Security Scan   (placeholder -> success)")
-
-    tests_rc = run_tests_step()
-    accept_rc = run_acceptance_step()
+    lint_rc = run_step("Step 1 - Static Analysis", "run_static_analysis.py")
+    sec_rc = run_step("Step 4 - Security Scan (Bandit)", "run_security_scan.py")
+    tests_rc = run_step("Steps 2 & 3 - Tests & Coverage", "run_tests_and_coverage.py")
+    accept_rc = run_step("Step 6 - Acceptance & Validation", "run_acceptance_validation.py")
 
     gate_env = {
-        "LINT_RESULT": "success",
-        "SECURITY_RESULT": "success",
+        "LINT_RESULT": "success" if lint_rc == 0 else "failure",
+        "SECURITY_RESULT": "success" if sec_rc == 0 else "failure",
         "TESTS_RESULT": "success" if tests_rc == 0 else "failure",
         "ACCEPTANCE_RESULT": "success" if accept_rc == 0 else "failure",
     }
-    print("\nEvaluating Step 5 (Pipeline Gate)...")
-    gate_rc, gate_summary = _run_script("evaluate_pipeline_gate.py", extra_env=gate_env)
-    _print_result("Step 5 - Pipeline Gate", gate_rc, gate_summary)
+    gate_rc = run_step("Step 5 - Pipeline Gate", "evaluate_pipeline_gate.py", extra_env=gate_env)
 
     print("\nSummary")
-    print("-" * 56)
-    print("  Step 1  Static Analysis           PENDING (placeholder)")
-    print("  Step 4  Security Scan             PENDING (placeholder)")
-    print(f"  Step 2-3 Tests & Coverage         {'PASS' if tests_rc == 0 else 'FAIL'}")
-    print(f"  Step 6  Acceptance & Validation   {'PASS' if accept_rc == 0 else 'FAIL'}")
-    print(f"  Step 5  Pipeline Gate             {'PASSED' if gate_rc == 0 else 'FAILED'}")
+    print("-" * 64)
+    print(f"  Step 1   Static Analysis           {'PASS' if lint_rc == 0 else 'FAIL'}")
+    print(f"  Step 4   Security Scan (Bandit)    {'PASS' if sec_rc == 0 else 'FAIL'}")
+    print(f"  Step 2-3 Tests & Coverage          {'PASS' if tests_rc == 0 else 'FAIL'}")
+    print(f"  Step 6   Acceptance & Validation   {'PASS' if accept_rc == 0 else 'FAIL'}")
+    print(f"  Step 5   Pipeline Gate             {'PASSED' if gate_rc == 0 else 'FAILED'}")
 
 
 def main() -> int:
     while True:
         print("\n=== User Module V&V CLI ===")
         print("  1) Status")
-        print("  2) Steps 2 & 3 - Tests & Coverage")
-        print("  3) Step 6      - Acceptance & Validation")
-        print("  4) Full V&V Pipeline + Gate")
+        print("  2) Step 1      - Static Analysis")
+        print("  3) Step 4      - Security Scan (Bandit)")
+        print("  4) Steps 2 & 3 - Tests & Coverage")
+        print("  5) Step 6      - Acceptance & Validation")
+        print("  6) Full V&V Pipeline + Gate")
         print("  0) Exit")
 
         try:
-            choice = input("\nSelect [0-4]: ").strip()
+            choice = input("\nSelect [0-6]: ").strip()
         except (EOFError, KeyboardInterrupt):
             print()
             return 0
@@ -154,10 +149,14 @@ def main() -> int:
         if choice == "1":
             show_status()
         elif choice == "2":
-            run_tests_step()
+            run_step("Step 1 - Static Analysis", "run_static_analysis.py")
         elif choice == "3":
-            run_acceptance_step()
+            run_step("Step 4 - Security Scan (Bandit)", "run_security_scan.py")
         elif choice == "4":
+            run_step("Steps 2 & 3 - Tests & Coverage", "run_tests_and_coverage.py")
+        elif choice == "5":
+            run_step("Step 6 - Acceptance & Validation", "run_acceptance_validation.py")
+        elif choice == "6":
             run_full_pipeline()
         elif choice == "0":
             return 0

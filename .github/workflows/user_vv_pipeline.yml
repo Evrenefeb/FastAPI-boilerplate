@@ -13,6 +13,8 @@ on:
       - "backend/pyproject.toml"
       - "pyproject.toml"
       - "uv.lock"
+      - ".flake8"
+      - "pylintrc"
       - ".github/workflows/user_vv_pipeline.yml"
       - ".github/workflows/scripts/**"
   pull_request:
@@ -27,6 +29,8 @@ on:
       - "backend/pyproject.toml"
       - "pyproject.toml"
       - "uv.lock"
+      - ".flake8"
+      - "pylintrc"
       - ".github/workflows/user_vv_pipeline.yml"
       - ".github/workflows/scripts/**"
   workflow_dispatch:
@@ -39,9 +43,7 @@ env:
   COVERAGE_THRESHOLD: "80"
 
 jobs:
-  # Runs static analysis
-  # Checks code style
-  # Pending: Step 1 teammate files/config not merged yet
+  # Runs static analysis (Flake8 + Pylint using Step 1 configs)
   static-analysis:
     name: Step 1 - Static Analysis
     runs-on: ubuntu-latest
@@ -62,13 +64,9 @@ jobs:
         shell: bash
         env:
           TARGET_MODULE: ${{ env.TARGET_MODULE }}
-        # run: python3 .github/workflows/scripts/run_static_analysis.py # Pending
-        run: |
-          echo "Pending: Step 1 static analysis files have not been merged yet." 
+        run: python3 .github/workflows/scripts/run_static_analysis.py
 
-  # Runs SAST scan
-  # Checks security issues
-  # Pending: Step 4 teammate files/config not merged yet
+  # Runs SAST scan (Bandit per FRQ-3.5.3; SonarQube pending Step 4 config)
   security-scan:
     name: Step 4 - Security Scan
     runs-on: ubuntu-latest
@@ -89,9 +87,7 @@ jobs:
         shell: bash
         env:
           TARGET_MODULE: ${{ env.TARGET_MODULE }}
-        # run: python3 .github/workflows/scripts/run_security_scan.py # Pending
-        run: |
-          echo "Pending: Step 4 security scan files have not been merged yet."
+        run: python3 .github/workflows/scripts/run_security_scan.py
 
   # Step 2 unit tests + Step 3 integration tests
   # Enforces user module coverage gate
@@ -177,13 +173,9 @@ jobs:
 
       - name: Evaluate Pipeline Gate Script
         shell: bash
-
-
         env:
           LINT_RESULT: ${{ needs.static-analysis.result }}
           SECURITY_RESULT: ${{ needs.security-scan.result }}
           TESTS_RESULT: ${{ needs.tests-and-coverage.result }}
           ACCEPTANCE_RESULT: ${{ needs.acceptance-validation.result }}
-
-          
         run: python3 .github/workflows/scripts/evaluate_pipeline_gate.py
