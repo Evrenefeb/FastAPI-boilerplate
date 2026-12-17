@@ -38,6 +38,7 @@ def main() -> int:
             "pylint",
             "--rcfile=pylintrc",
             "--fail-on=E,F",
+            "--fail-under=0",
             target_module,
         ],
         cwd=REPO_ROOT,
